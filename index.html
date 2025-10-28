@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#2196F3">
+    <link rel="manifest" href="manifest.json">
+    <title>Gas Bottle Tracker</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+        }
+
+        .header {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .supplier-info {
+            color: #666;
+            font-size: 14px;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-card {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 32px;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .stat-label {
+            color: #666;
+            font-size: 14px;
+            margin-top: 5px;
+        }
+
+        .action-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .btn {
+            background: white;
+            border: none;
+            border-radius: 15px;
+            padding: 20px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            transition: transform 0.2s, box-shadow 0.2s;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 15px 40px rgba(0,0,0,0.25);
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            grid-column: 1 / -1;
+        }
+
+        .btn-receive {
+            color: #4CAF50;
+        }
+
+        .btn-sell {
+            color: #FF9800;
+        }
+
+        .btn-reorder {
+            background: #FF5252;
+            color: white;
+        }
+
+        .icon {
+            font-size: 32px;
+        }
+
+        .scanner-container {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: black;
+            display: none;
+            z-index: 1000;
+        }
+
+        .scanner-container.active {
+            display: block;
+        }
+
+        #video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .scanner-overlay {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 250px;
+            height: 250px;
+            border: 3px solid white;
+            border-radius: 20px;
+            box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.5);
+        }
+
+        .scanner-close {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: white;
+            border: none;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            font-size: 24px;
+            cursor: pointer;
+            z-index: 1001;
+        }
+
+        .scanner-instruction {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: white;
+            text-align: center;
+            font-size: 16px;
+            background: rgba(0,0,0,0.7);
+            padding: 10px 20px;
+            border-radius: 25px;
+        }
+
+        .recent-scans {
+            background: white;
+            border-radius: 15px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .recent-scans h2 {
+            color: #333;
+            font-size: 18px;
+            margin-bottom: 15px;
+        }
+
+        .scan-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .scan-item:last-child {
+            border-bottom: none;
+        }
+
+        .scan-id {
+            font-weight: 600;
+            color: #333;
+        }
+
+        .scan-time {
+            color: #666;
+            font-size: 12px;
+        }
+
+        .scan-type {
+            padding: 4px 8px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .scan-type.received {
+            background: #E8F5E9;
+            color: #4CAF50;
+        }
+
+        .scan-type.sold {
+            background: #FFF3E0;
+            color: #FF9800;
+        }
+
+        .offline-indicator {
+            position: fixed;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #FF5252;
+            color: white;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            display: none;
+            z-index: 999;
+        }
+
+        .offline-indicator.show {
+            display: block;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: white;
+            animation: spin 1s ease-in-out infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+        }
+
+        .modal.active {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            max-width: 400px;
+            width: 100%;
+        }
+
+        .modal h3 {
+            color: #333;
+            margin-bottom: 20px;
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .form-group input, .form-group select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+        }
+
+        .modal-buttons button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+        }
+
+        .modal-buttons .cancel {
+            background: #f5f5f5;
+            color: #666;
+        }
+
+        .modal-buttons .confirm {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+    </style>
+</head>
+<body>
+    <div class="offline-indicator" id="offlineIndicator">
+        📡 Offline Mode - Data will sync when connected
+    </div>
+
+    <div class="container">
+        <div class="header">
+            <h1>Gas Bottle Tracker</h1>
+            <div class="supplier-info">
+                <strong id="supplierName">Loading...</strong><br>
+                Location: <span id="supplierLocation">--</span>
+            </div>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="currentStock">0</div>
+                <div class="stat-label">Current Stock</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="soldToday">0</div>
+                <div class="stat-label">Sold Today</div>
+            </div>
+        </div>
+
+        <div class="action-buttons">
+            <button class="btn btn-primary" onclick="startScanner()">
+                <span class="icon">📷</span>
+                Scan QR Code
+            </button>
+            <button class="btn btn-receive" onclick="showManualEntry('receive')">
+                <span class="icon">📦</span>
+                Receive Stock
+            </button>
+            <button class="btn btn-sell" onclick="showManualEntry('sell')">
+                <span class="icon">💰</span>
+                Record Sale
+            </button>
+            <button class="btn btn-reorder" onclick="createReorder()" id="reorderBtn" style="display: none;">
+                <span class="icon">🚚</span>
+                Reorder Now
+            </button>
+        </div>
+
+        <div class="recent-scans">
+            <h2>Recent Activity</h2>
+            <div id="recentScans">
+                <div class="scan-item">
+                    <div>No recent scans</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scanner View -->
+    <div class="scanner-container" id="scannerContainer">
+        <video id="video"></video>
+        <div class="scanner-overlay"></div>
+        <button class="scanner-close" onclick="stopScanner()">✕</button>
+        <div class="scanner-instruction">
+            <span id="scanStatus">Align QR code within the frame</span>
+        </div>
+    </div>
+
+    <!-- Manual Entry Modal -->
+    <div class="modal" id="manualEntryModal">
+        <div class="modal-content">
+            <h3 id="modalTitle">Manual Entry</h3>
+            <div class="form-group">
+                <label>Bottle ID</label>
+                <input type="text" id="bottleId" placeholder="e.g., GB-2024-000001">
+            </div>
+            <div class="form-group">
+                <label>Quantity</label>
+                <input type="number" id="quantity" value="1" min="1">
+            </div>
+            <div class="modal-buttons">
+                <button class="cancel" onclick="closeModal()">Cancel</button>
+                <button class="confirm" onclick="submitManualEntry()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Include QR Scanner Library -->
+    <script src="https://unpkg.com/@zxing/library@latest"></script>
+    
+    <script>
+        // Configuration - REPLACE THESE VALUES!
+        const CONFIG = {
+            // Get this from your deployed Google Apps Script Web App URL
+            GOOGLE_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzyv1iQrLLdJx4j-gyFBm8qiBBwO3W-FPGQ2jh3_jwbanDICUbNC9iqv3Efl9ldeHXP/exec',
+            SUPPLIER_ID: 'SUPPLIER_01', // Change for each supplier
+            SUPPLIER_NAME: 'Stargas', // Change for each supplier
+            SUPPLIER_LOCATION: 'Kilamllock, Co. Limerick', // Change for each supplier
+            REORDER_THRESHOLD: 10
+        };
+
+        // State management
+        let state = {
+            currentStock: 0,
+            soldToday: 0,
+            recentScans: [],
+            isOnline: navigator.onLine,
+            pendingSync: [],
+            scanType: 'receive',
+            currentModal: null
+        };
+
+        // Initialize the app
+        async function init() {
+            loadFromLocalStorage();
+            updateUI();
+            setupOfflineDetection();
+            
+            // Set supplier info
+            document.getElementById('supplierName').textContent = CONFIG.SUPPLIER_NAME;
+            document.getElementById('supplierLocation').textContent = CONFIG.SUPPLIER_LOCATION;
+            
+            // Load initial inventory from Google Sheets
+            if (state.isOnline) {
+                await loadInventoryFromSheets();
+            }
+            
+            checkReorderThreshold();
+            
+            // Register service worker for PWA
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.register('sw.js').catch(err => {
+                    console.log('Service worker registration failed:', err);
+                });
+            }
+        }
+
+        // Load inventory from Google Sheets
+        async function loadInventoryFromSheets() {
+            try {
+                const response = await fetch(`${CONFIG.GOOGLE_SCRIPT_URL}?supplierId=${CONFIG.SUPPLIER_ID}`);
+                const data = await response.json();
+                
+                if (data) {
+                    state.currentStock = data.currentStock || 0;
+                    state.soldToday = data.soldToday || 0;
+                    saveToLocalStorage();
+                    updateUI();
+                }
+            } catch (error) {
+                console.error('Failed to load inventory from Sheets:', error);
+            }
+        }
+
+        // QR Code Scanner
+        let codeReader = null;
+        let selectedDeviceId = null;
+
+        async function startScanner() {
+            const scannerContainer = document.getElementById('scannerContainer');
+            scannerContainer.classList.add('active');
+            
+            if (!codeReader) {
+                codeReader = new ZXing.BrowserQRCodeReader();
+            }
+
+            try {
+                const videoInputDevices = await codeReader.getVideoInputDevices();
+                
+                if (videoInputDevices.length > 0) {
+                    // Prefer back camera on mobile devices
+                    selectedDeviceId = videoInputDevices[videoInputDevices.length - 1].deviceId;
+                    
+                    document.getElementById('scanStatus').textContent = 'Scanning...';
+                    
+                    const result = await codeReader.decodeFromInputVideoDevice(selectedDeviceId, 'video');
+                    
+                    if (result) {
+                        handleScanResult(result.text);
+                        stopScanner();
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('scanStatus').textContent = 'Camera access denied or not available';
+                setTimeout(stopScanner, 2000);
+            }
+        }
+
+        function stopScanner() {
+            if (codeReader) {
+                codeReader.reset();
+            }
+            document.getElementById('scannerContainer').classList.remove('active');
+        }
+
+        function handleScanResult(qrData) {
+            try {
+                // Parse QR code data
+                const data = JSON.parse(qrData);
+                
+                // Show action selection modal
+                showActionModal(data);
+            } catch (err) {
+                // If not JSON, treat as simple bottle ID
+                showActionModal({ bottleId: qrData });
+            }
+        }
+
+        function showActionModal(bottleData) {
+            const action = confirm(`Bottle: ${bottleData.bottleId}\n\nClick OK to RECEIVE or Cancel to record as SOLD`);
+            
+            if (action) {
+                recordTransaction(bottleData.bottleId, 'receive', 1);
+            } else {
+                recordTransaction(bottleData.bottleId, 'sell', 1);
+            }
+        }
+
+        function showManualEntry(type) {
+            state.scanType = type;
+            document.getElementById('modalTitle').textContent = 
+                type === 'receive' ? 'Receive Stock' : 'Record Sale';
+            document.getElementById('manualEntryModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('manualEntryModal').classList.remove('active');
+        }
+
+        function submitManualEntry() {
+            const bottleId = document.getElementById('bottleId').value;
+            const quantity = parseInt(document.getElementById('quantity').value);
+            
+            if (bottleId && quantity > 0) {
+                recordTransaction(bottleId, state.scanType, quantity);
+                closeModal();
+                document.getElementById('bottleId').value = '';
+                document.getElementById('quantity').value = '1';
+            }
+        }
+
+        async function recordTransaction(bottleId, type, quantity = 1) {
+            const transaction = {
+                id: generateId(),
+                bottleId: bottleId,
+                type: type,
+                quantity: quantity,
+                timestamp: new Date().toISOString(),
+                supplierId: CONFIG.SUPPLIER_ID,
+                location: CONFIG.SUPPLIER_LOCATION,
+                synced: false
+            };
+
+            // Update local state immediately
+            if (type === 'receive') {
+                state.currentStock += quantity;
+            } else if (type === 'sell') {
+                state.currentStock = Math.max(0, state.currentStock - quantity);
+                state.soldToday += quantity;
+            }
+
+            // Add to recent scans
+            state.recentScans.unshift(transaction);
+            if (state.recentScans.length > 10) {
+                state.recentScans = state.recentScans.slice(0, 10);
+            }
+
+            // Save to local storage
+            saveToLocalStorage();
+
+            // Try to sync with Google Sheets
+            if (state.isOnline) {
+                await syncToGoogleSheets(transaction);
+            } else {
+                state.pendingSync.push(transaction);
+                saveToLocalStorage();
+            }
+
+            // Update UI
+            updateUI();
+            checkReorderThreshold();
+            
+            // Show confirmation
+            showNotification(`${type === 'receive' ? 'Received' : 'Sold'} ${quantity} bottle(s)`);
+        }
+
+        async function syncToGoogleSheets(transaction) {
+            try {
+                const response = await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
+                    method: 'POST',
+                    mode: 'no-cors', // Important for Google Apps Script
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        action: 'recordTransaction',
+                        transaction: transaction
+                    })
+                });
+                
+                transaction.synced = true;
+                console.log('Transaction synced:', transaction.id);
+            } catch (error) {
+                console.error('Sync failed:', error);
+                state.pendingSync.push(transaction);
+                saveToLocalStorage();
+            }
+        }
+
+        async function createReorder() {
+            const suggestedQuantity = Math.max(20, CONFIG.REORDER_THRESHOLD * 2 - state.currentStock);
+            
+            if (confirm(`Create reorder for ${suggestedQuantity} bottles?`)) {
+                const reorder = {
+                    id: generateId(),
+                    supplierId: CONFIG.SUPPLIER_ID,
+                    quantity: suggestedQuantity,
+                    timestamp: new Date().toISOString(),
+                    currentStock: state.currentStock,
+                    status: 'pending'
+                };
+                
+                if (state.isOnline) {
+                    try {
+                        await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
+                            method: 'POST',
+                            mode: 'no-cors',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({
+                                action: 'createReorder',
+                                reorder: reorder
+                            })
+                        });
+                        
+                        showNotification(`Reorder for ${suggestedQuantity} bottles created!`);
+                    } catch (error) {
+                        console.error('Failed to create reorder:', error);
+                        showNotification('Failed to create reorder. Please try again.');
+                    }
+                } else {
+                    showNotification('Cannot create reorder while offline');
+                }
+                
+                // Hide reorder button temporarily
+                document.getElementById('reorderBtn').style.display = 'none';
+            }
+        }
+
+        function checkReorderThreshold() {
+            const reorderBtn = document.getElementById('reorderBtn');
+            if (state.currentStock <= CONFIG.REORDER_THRESHOLD) {
+                reorderBtn.style.display = 'block';
+            } else {
+                reorderBtn.style.display = 'none';
+            }
+        }
+
+        function updateUI() {
+            document.getElementById('currentStock').textContent = state.currentStock;
+            document.getElementById('soldToday').textContent = state.soldToday;
+            
+            // Update recent scans
+            const scansHtml = state.recentScans.length > 0 
+                ? state.recentScans.map(scan => `
+                    <div class="scan-item">
+                        <div>
+                            <div class="scan-id">${scan.bottleId}</div>
+                            <div class="scan-time">${new Date(scan.timestamp).toLocaleTimeString()}</div>
+                        </div>
+                        <span class="scan-type ${scan.type === 'receive' ? 'received' : 'sold'}">
+                            ${scan.type === 'receive' ? 'Received' : 'Sold'} x${scan.quantity}
+                        </span>
+                    </div>
+                `).join('')
+                : '<div class="scan-item"><div>No recent activity</div></div>';
+            
+            document.getElementById('recentScans').innerHTML = scansHtml;
+        }
+
+        function setupOfflineDetection() {
+            window.addEventListener('online', () => {
+                state.isOnline = true;
+                document.getElementById('offlineIndicator').classList.remove('show');
+                syncPendingTransactions();
+            });
+            
+            window.addEventListener('offline', () => {
+                state.isOnline = false;
+                document.getElementById('offlineIndicator').classList.add('show');
+            });
+            
+            // Check initial state
+            if (!navigator.onLine) {
+                document.getElementById('offlineIndicator').classList.add('show');
+            }
+        }
+
+        async function syncPendingTransactions() {
+            if (state.pendingSync.length > 0) {
+                console.log(`Syncing ${state.pendingSync.length} pending transactions...`);
+                
+                try {
+                    await fetch(CONFIG.GOOGLE_SCRIPT_URL, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({
+                            action: 'syncTransactions',
+                            transactions: state.pendingSync
+                        })
+                    });
+                    
+                    state.pendingSync = [];
+                    saveToLocalStorage();
+                    showNotification('Pending transactions synced!');
+                } catch (error) {
+                    console.error('Failed to sync pending transactions:', error);
+                }
+            }
+        }
+
+        function saveToLocalStorage() {
+            localStorage.setItem('gasTrackerState', JSON.stringify(state));
+        }
+
+        function loadFromLocalStorage() {
+            const saved = localStorage.getItem('gasTrackerState');
+            if (saved) {
+                state = { ...state, ...JSON.parse(saved) };
+                
+                // Reset daily counter if it's a new day
+                const today = new Date().toDateString();
+                const lastReset = localStorage.getItem('lastReset');
+                
+                if (lastReset !== today) {
+                    state.soldToday = 0;
+                    localStorage.setItem('lastReset', today);
+                    saveToLocalStorage();
+                }
+            }
+        }
+
+        function generateId() {
+            return 'TXN-' + Date.now() + '-' + Math.random().toString(36).substr(2, 9);
+        }
+
+        function showNotification(message) {
+            const toast = document.createElement('div');
+            toast.style.cssText = `
+                position: fixed;
+                bottom: 20px;
+                left: 50%;
+                transform: translateX(-50%);
+                background: #333;
+                color: white;
+                padding: 12px 24px;
+                border-radius: 25px;
+                z-index: 3000;
+                animation: slideUp 0.3s ease;
+            `;
+            toast.textContent = message;
+            document.body.appendChild(toast);
+            
+            setTimeout(() => {
+                toast.remove();
+            }, 3000);
+        }
+
+        // Initialize on load
+        window.addEventListener('DOMContentLoaded', init);
+    </script>
+</body>
+</html>

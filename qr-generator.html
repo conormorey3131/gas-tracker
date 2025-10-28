@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gas Bottle QR Code Generator</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+        }
+
+        .container {
+            background: white;
+            border-radius: 15px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+        }
+
+        .form-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .form-group label {
+            color: #666;
+            margin-bottom: 5px;
+            font-size: 14px;
+        }
+
+        .form-group input, .form-group select {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 16px;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-right: 10px;
+        }
+
+        .btn:hover {
+            opacity: 0.9;
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .qr-display {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        #qrcode {
+            margin: 20px auto;
+        }
+
+        .qr-data {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-top: 20px;
+            font-family: monospace;
+            word-break: break-all;
+        }
+
+        .batch-section {
+            margin-top: 30px;
+            padding-top: 30px;
+            border-top: 2px solid #eee;
+        }
+
+        .batch-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .batch-item {
+            border: 1px solid #ddd;
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+            background: white;
+        }
+
+        .batch-item canvas {
+            margin: 10px auto;
+        }
+
+        .batch-id {
+            font-weight: bold;
+            font-size: 12px;
+            margin-top: 10px;
+        }
+
+        .download-all {
+            margin-top: 20px;
+        }
+
+        @media print {
+            body {
+                background: white;
+            }
+            .container {
+                box-shadow: none;
+            }
+            .form-section, .btn, h1, .batch-section h2 {
+                display: none;
+            }
+            .batch-grid {
+                grid-template-columns: repeat(4, 1fr);
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gas Bottle QR Code Generator</h1>
+        
+        <div class="form-section">
+            <div class="form-group">
+                <label>Bottle ID Prefix</label>
+                <input type="text" id="prefix" value="GB-2024-" placeholder="e.g., GB-2024-">
+            </div>
+            <div class="form-group">
+                <label>Starting Number</label>
+                <input type="number" id="startNum" value="1" min="1">
+            </div>
+            <div class="form-group">
+                <label>Location Code</label>
+                <select id="location">
+                    <option value="">Select Location</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Bottle Size</label>
+                <select id="size">
+                    <option value="13kg">13kg</option>
+                    <option value="19kg">19kg</option>
+                    <option value="47kg" selected>47kg</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Fill Date</label>
+                <input type="date" id="fillDate" value="">
+            </div>
+            <div class="form-group">
+                <label>Batch Number</label>
+                <input type="text" id="batchNo" placeholder="e.g., B20241028-A">
+            </div>
+        </div>
+
+        <div>
+            <button class="btn" onclick="generateSingleQR()">Generate Single QR</button>
+            <button class="btn btn-secondary" onclick="generateBatch()">Generate Batch (30)</button>
+            <button class="btn btn-secondary" onclick="window.print()">Print QR Codes</button>
+        </div>
+
+        <div id="singleQR" class="qr-display" style="display: none;">
+            <h3>Single QR Code</h3>
+            <div id="qrcode"></div>
+            <div class="qr-data" id="qrData"></div>
+            <button class="btn" onclick="downloadQR()">Download QR Code</button>
+        </div>
+
+        <div class="batch-section" id="batchSection" style="display: none;">
+            <h2>Batch QR Codes</h2>
+            <button class="btn download-all" onclick="downloadAllQR()">Download All as ZIP</button>
+            <div class="batch-grid" id="batchGrid"></div>
+        </div>
+    </div>
+
+    <!-- Include QR Code Generation Library -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+    
+    <script>
+        // Initialize locations
+        const locations = [];
+        for (let i = 1; i <= 30; i++) {
+            const code = `LOC-${String(i).padStart(2, '0')}`;
+            locations.push({
+                code: code,
+                name: `Location ${i}`
+            });
+        }
+
+        // Populate location dropdown
+        window.onload = function() {
+            const locationSelect = document.getElementById('location');
+            locations.forEach(loc => {
+                const option = document.createElement('option');
+                option.value = loc.code;
+                option.textContent = `${loc.name} (${loc.code})`;
+                locationSelect.appendChild(option);
+            });
+
+            // Set default date to today
+            document.getElementById('fillDate').value = new Date().toISOString().split('T')[0];
+            
+            // Generate default batch number
+            const today = new Date();
+            const batchDate = `${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
+            document.getElementById('batchNo').value = `B${batchDate}-A`;
+        };
+
+        let currentQR = null;
+        let batchQRs = [];
+
+        function generateBottleData(number) {
+            const prefix = document.getElementById('prefix').value;
+            const location = document.getElementById('location').value;
+            const size = document.getElementById('size').value;
+            const fillDate = document.getElementById('fillDate').value;
+            const batchNo = document.getElementById('batchNo').value;
+            
+            const bottleId = `${prefix}${String(number).padStart(6, '0')}`;
+            
+            return {
+                bottleId: bottleId,
+                location: location,
+                size: size,
+                fillDate: fillDate,
+                batchNo: batchNo
+            };
+        }
+
+        function generateSingleQR() {
+            const startNum = parseInt(document.getElementById('startNum').value);
+            const data = generateBottleData(startNum);
+            
+            // Clear previous QR
+            document.getElementById('qrcode').innerHTML = '';
+            
+            // Generate new QR
+            currentQR = new QRCode(document.getElementById('qrcode'), {
+                text: JSON.stringify(data),
+                width: 256,
+                height: 256,
+                colorDark: "#000000",
+                colorLight: "#ffffff",
+                correctLevel: QRCode.CorrectLevel.H
+            });
+            
+            // Display data
+            document.getElementById('qrData').textContent = JSON.stringify(data, null, 2);
+            document.getElementById('singleQR').style.display = 'block';
+            document.getElementById('batchSection').style.display = 'none';
+        }
+
+        function generateBatch() {
+            const startNum = parseInt(document.getElementById('startNum').value);
+            const batchGrid = document.getElementById('batchGrid');
+            
+            // Clear previous batch
+            batchGrid.innerHTML = '';
+            batchQRs = [];
+            
+            for (let i = 0; i < 30; i++) {
+                const data = generateBottleData(startNum + i);
+                
+                const batchItem = document.createElement('div');
+                batchItem.className = 'batch-item';
+                
+                const qrDiv = document.createElement('div');
+                qrDiv.id = `qr-${i}`;
+                batchItem.appendChild(qrDiv);
+                
+                const idDiv = document.createElement('div');
+                idDiv.className = 'batch-id';
+                idDiv.textContent = data.bottleId;
+                batchItem.appendChild(idDiv);
+                
+                batchGrid.appendChild(batchItem);
+                
+                // Generate QR code
+                const qr = new QRCode(qrDiv, {
+                    text: JSON.stringify(data),
+                    width: 150,
+                    height: 150,
+                    colorDark: "#000000",
+                    colorLight: "#ffffff",
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+                
+                batchQRs.push({ qr: qr, data: data });
+            }
+            
+            document.getElementById('batchSection').style.display = 'block';
+            document.getElementById('singleQR').style.display = 'none';
+        }
+
+        function downloadQR() {
+            if (!currentQR) return;
+            
+            const canvas = document.querySelector('#qrcode canvas');
+            if (canvas) {
+                canvas.toBlob(function(blob) {
+                    const startNum = document.getElementById('startNum').value;
+                    const prefix = document.getElementById('prefix').value;
+                    saveAs(blob, `${prefix}${String(startNum).padStart(6, '0')}.png`);
+                });
+            }
+        }
+
+        async function downloadAllQR() {
+            if (batchQRs.length === 0) return;
+            
+            const zip = new JSZip();
+            const folder = zip.folder("qr-codes");
+            
+            for (let i = 0; i < batchQRs.length; i++) {
+                const canvas = document.querySelector(`#qr-${i} canvas`);
+                if (canvas) {
+                    const blob = await new Promise(resolve => canvas.toBlob(resolve));
+                    folder.file(`${batchQRs[i].data.bottleId}.png`, blob);
+                }
+            }
+            
+            const content = await zip.generateAsync({ type: "blob" });
+            saveAs(content, `gas-bottle-qr-batch-${Date.now()}.zip`);
+        }
+    </script>
+</body>
+</html>
